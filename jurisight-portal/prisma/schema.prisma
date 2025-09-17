@@ -1,0 +1,227 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// ENUMS
+
+enum Role {
+  GUEST
+  CONTRIBUTOR
+  AUTHOR
+  EDITOR
+  ADMIN
+}
+
+enum ArticleStatus {
+  PITCH
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  NEEDS_REVISIONS
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+  RETRACTED
+  CORRECTED
+}
+
+enum GrievanceStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+// MODELS
+
+model User {
+  id                      String    @id @default(cuid())
+  email                   String    @unique
+  passwordHash            String
+  role                    Role      @default(CONTRIBUTOR)
+  fullName                String
+  bio                     String?
+  barEnrollment           String?
+  socials                 Json?
+  avatarUrl               String?
+  acceptedPoliciesVersion String?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  articles         Article[]
+  editorialComments EditorialComment[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+  revisions        Revision[]
+
+  @@map("users")
+}
+
+model Article {
+  id              String         @id @default(cuid())
+  slug            String         @unique
+  title           String
+  dek             String?
+  body            Json
+  status          ArticleStatus  @default(DRAFT)
+  scheduledAt     DateTime?
+  publishedAt     DateTime?
+  featuredImage   String?
+  readingTime     Int?
+  seoTitle        String?
+  seoDescription  String?
+  canonicalUrl    String?
+  editorialNotes  String?
+  assignmentDueDate DateTime?
+  wordCountTarget Int?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  sectionId String
+  section   Section  @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+
+  tags             ArticleTag[]
+  caseCitations    CaseCitation[]
+  sources          Source[]
+  editorialComments EditorialComment[]
+  revisions        Revision[]
+
+  @@map("articles")
+}
+
+model Tag {
+  id    String @id @default(cuid())
+  name  String @unique
+  slug  String @unique
+
+  articles ArticleTag[]
+
+  @@map("tags")
+}
+
+model Section {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  slug        String  @unique
+  description String?
+
+  articles Article[]
+
+  @@map("sections")
+}
+
+model ArticleTag {
+  articleId String
+  tagId     String
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, tagId])
+  @@map("article_tags")
+}
+
+model EditorialComment {
+  id         String   @id @default(cuid())
+  body       String
+  isInternal Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@map("editorial_comments")
+}
+
+model Revision {
+  id        String   @id @default(cuid())
+  diff      Json
+  createdAt DateTime @default(now())
+
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  editorId  String // Can be any user with edit permissions
+  editor    User    @relation(fields: [editorId], references: [id], onDelete: Cascade)
+
+  @@map("revisions")
+}
+
+model CaseCitation {
+  id        String   @id @default(cuid())
+  caseName  String
+  court     String
+  citation  String
+  year      Int
+  url       String?
+  createdAt DateTime @default(now())
+
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@map("case_citations")
+}
+
+model Source {
+  id        String   @id @default(cuid())
+  title     String
+  url       String?
+  createdAt DateTime @default(now())
+
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@map("sources")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  type      String
+  payload   Json
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actorId String?
+  actor   User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+}
+
+model GrievanceTicket {
+  id        String          @id @default(cuid())
+  email     String
+  subject   String
+  message   String
+  status    GrievanceStatus @default(OPEN)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@map("grievance_tickets")
+}
